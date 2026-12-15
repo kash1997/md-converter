@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { renderAsync } from 'docx-preview'
 import { markdownToDocxBlob } from '../utils/docx.js'
+import { themes } from '../data/themes.js'
 
 const TABS = [
   { id: 'word', label: 'Word' },
@@ -24,7 +25,7 @@ function EmptyState() {
   )
 }
 
-function WordPreview({ markdown, html }) {
+function WordPreview({ markdown, html, theme, docThemeStyle }) {
   const viewportRef = useRef(null)
   const hostRef = useRef(null)
   const runIdRef = useRef(0)
@@ -68,7 +69,7 @@ function WordPreview({ markdown, html }) {
 
     ;(async () => {
       try {
-        const blob = await markdownToDocxBlob(markdown)
+        const blob = await markdownToDocxBlob(markdown, theme)
         if (cancelled || runId !== runIdRef.current) return
 
         const target = hostRef.current
@@ -104,7 +105,7 @@ function WordPreview({ markdown, html }) {
     return () => {
       cancelled = true
     }
-  }, [markdown, measure])
+  }, [markdown, theme, measure])
 
   useEffect(() => {
     if (phase !== 'ready') return
@@ -141,7 +142,7 @@ function WordPreview({ markdown, html }) {
       </div>
 
       {phase === 'fallback' ? (
-        <div className="paper word-paper">
+        <div className="paper word-paper" style={docThemeStyle}>
           <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
         </div>
       ) : null}
@@ -149,7 +150,7 @@ function WordPreview({ markdown, html }) {
   )
 }
 
-function PdfPreview({ html }) {
+function PdfPreview({ html, docThemeStyle }) {
   const viewportRef = useRef(null)
   const paperRef = useRef(null)
   const [fit, setFit] = useState({ scale: 1, width: 0, height: 0 })
@@ -192,7 +193,7 @@ function PdfPreview({ html }) {
         <div
           ref={paperRef}
           className="paper pdf-paper"
-          style={{ transform: `scale(${fit.scale})`, transformOrigin: 'top left' }}
+          style={{ ...docThemeStyle, transform: `scale(${fit.scale})`, transformOrigin: 'top left' }}
         >
           <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
         </div>
@@ -201,24 +202,52 @@ function PdfPreview({ html }) {
   )
 }
 
-export default function Preview({ html, markdown, tab, onTabChange }) {
+function ThemePicker({ themeId, onThemeChange }) {
   return (
-    <section className="panel preview-panel" aria-label="Document preview">
-      <div className="tabs" role="tablist" aria-label="Preview format">
-        {TABS.map((item) => (
+    <div className="theme-picker" aria-label="Document theme">
+      <span className="theme-picker-label">Theme</span>
+      <div className="theme-swatches">
+        {themes.map((theme) => (
           <button
-            key={item.id}
+            key={theme.id}
             type="button"
-            role="tab"
-            id={`tab-${item.id}`}
-            aria-selected={tab === item.id}
-            aria-controls={`panel-${item.id}`}
-            className={`tab${tab === item.id ? ' is-active' : ''}`}
-            onClick={() => onTabChange(item.id)}
+            className={`theme-swatch${theme.id === themeId ? ' is-active' : ''}`}
+            onClick={() => onThemeChange(theme.id)}
+            aria-label={`${theme.name} theme`}
+            aria-pressed={theme.id === themeId}
+            title={`${theme.name} (page / style / font)`}
           >
-            {item.label}
+            <span className="theme-swatch-seg" style={{ background: theme.page }} />
+            <span className="theme-swatch-seg" style={{ background: theme.style }} />
+            <span className="theme-swatch-seg" style={{ background: theme.font }} />
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+
+export default function Preview({ html, markdown, tab, onTabChange, theme, themeId, onThemeChange, docThemeStyle }) {
+  return (
+    <section className="panel preview-panel" aria-label="Document preview">
+      <div className="tabs preview-tabs-row" role="tablist" aria-label="Preview format">
+        <div className="tabs-group">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`tab-${item.id}`}
+              aria-selected={tab === item.id}
+              aria-controls={`panel-${item.id}`}
+              className={`tab${tab === item.id ? ' is-active' : ''}`}
+              onClick={() => onTabChange(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <ThemePicker themeId={themeId} onThemeChange={onThemeChange} />
       </div>
 
       <div
@@ -228,9 +257,9 @@ export default function Preview({ html, markdown, tab, onTabChange }) {
         aria-labelledby={`tab-${tab}`}
       >
         {tab === 'word' ? (
-          <WordPreview markdown={markdown} html={html} />
+          <WordPreview markdown={markdown} html={html} theme={theme} docThemeStyle={docThemeStyle} />
         ) : (
-          <PdfPreview html={html} />
+          <PdfPreview html={html} docThemeStyle={docThemeStyle} />
         )}
       </div>
     </section>

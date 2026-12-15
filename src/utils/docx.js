@@ -15,16 +15,26 @@ import {
   WidthType,
 } from 'docx'
 import { marked } from 'marked'
+import { docxColor, resolveDocTheme } from './theme.js'
 
 const BODY_FONT = 'Calibri'
 const CODE_FONT = 'Consolas'
-const BODY_COLOR = '333333'
-const HEADING_COLOR = '111827'
-const MUTED_COLOR = '555555'
-const LINE_COLOR = 'D1D5DB'
-const CODE_SHADE = 'F3F4F6'
-const CODE_COLOR = '24292F'
-const LINK_COLOR = '0563C1'
+
+function makeDocColors(theme) {
+  const t = resolveDocTheme(theme || {})
+  return {
+    body: docxColor(t.font),
+    heading: docxColor(t.heading),
+    muted: docxColor(t.muted),
+    line: docxColor(t.style),
+    codeShade: docxColor(t.codeBg),
+    codeText: docxColor(t.codeText),
+    link: docxColor(t.link),
+    subtle: docxColor(t.subtle),
+  }
+}
+
+let COLORS = makeDocColors()
 
 const HEADING_LEVELS = [
   HeadingLevel.HEADING_1,
@@ -78,7 +88,7 @@ function inlineRuns(tokens = [], inherited = {}) {
             text: token.text || '',
             font: CODE_FONT,
             size: 20,
-            shading: { type: ShadingType.CLEAR, fill: CODE_SHADE, color: 'auto' },
+            shading: { type: ShadingType.CLEAR, fill: COLORS.codeShade, color: 'auto' },
             ...inherited,
           }),
         )
@@ -98,7 +108,7 @@ function inlineRuns(tokens = [], inherited = {}) {
             link: token.href || '',
             children: inlineRuns(linkTokens, {
               ...inherited,
-              color: LINK_COLOR,
+              color: COLORS.link,
               underline: {},
             }),
           }),
@@ -180,7 +190,7 @@ function codeParagraphs(text) {
       text: line.length ? line : ' ',
       font: CODE_FONT,
       size: 20,
-      color: CODE_COLOR,
+      color: COLORS.codeText,
     }
     if (index > 0) options.break = 1
     return new TextRun(options)
@@ -189,11 +199,11 @@ function codeParagraphs(text) {
   return [
     new Paragraph({
       children: runs.length ? runs : [new TextRun(' ')],
-      shading: { type: ShadingType.CLEAR, fill: CODE_SHADE, color: 'auto' },
+      shading: { type: ShadingType.CLEAR, fill: COLORS.codeShade, color: 'auto' },
       spacing: { before: 120, after: 180 },
       indent: { left: 240, right: 240 },
       border: {
-        left: { style: BorderStyle.SINGLE, size: 12, color: LINE_COLOR, space: 8 },
+        left: { style: BorderStyle.SINGLE, size: 12, color: COLORS.line, space: 8 },
       },
     }),
   ]
@@ -206,10 +216,10 @@ function blockquoteParagraphs(token) {
     if (child.type === 'paragraph') {
       out.push(
         new Paragraph({
-          children: inlineRuns(child.tokens, { italics: true, color: MUTED_COLOR }),
+          children: inlineRuns(child.tokens, { italics: true, color: COLORS.muted }),
           indent: { left: 360 },
           border: {
-            left: { style: BorderStyle.SINGLE, size: 12, color: LINE_COLOR, space: 10 },
+            left: { style: BorderStyle.SINGLE, size: 12, color: COLORS.line, space: 10 },
           },
           spacing: { after: 120 },
         }),
@@ -239,19 +249,19 @@ function tableCell(cellToken, isHeader) {
   return new TableCell({
     children: [
       new Paragraph({
-        children: inlineRuns(tokens, isHeader ? { bold: true, color: HEADING_COLOR } : {}),
+        children: inlineRuns(tokens, isHeader ? { bold: true, color: COLORS.heading } : {}),
         spacing: { before: 40, after: 40 },
       }),
     ],
     shading: isHeader
-      ? { type: ShadingType.CLEAR, fill: CODE_SHADE, color: 'auto' }
+      ? { type: ShadingType.CLEAR, fill: COLORS.subtle, color: 'auto' }
       : undefined,
     margins: { top: 60, bottom: 60, left: 110, right: 110 },
   })
 }
 
 function tableNode(token) {
-  const border = { style: BorderStyle.SINGLE, size: 4, color: LINE_COLOR }
+  const border = { style: BorderStyle.SINGLE, size: 4, color: COLORS.line }
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -324,7 +334,7 @@ function blockChildren(tokens = []) {
           new Paragraph({
             children: [new TextRun('')],
             spacing: { before: 120, after: 220 },
-            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: LINE_COLOR } },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: COLORS.line } },
           }),
         )
         break
@@ -358,31 +368,31 @@ function buildDocument(children) {
     styles: {
       default: {
         document: {
-          run: { font: BODY_FONT, size: 22, color: BODY_COLOR },
+          run: { font: BODY_FONT, size: 22, color: COLORS.body },
           paragraph: { spacing: { line: 276 } },
         },
         heading1: {
-          run: { font: BODY_FONT, size: 40, bold: true, color: HEADING_COLOR },
+          run: { font: BODY_FONT, size: 40, bold: true, color: COLORS.heading },
           paragraph: { spacing: { before: 240, after: 120 } },
         },
         heading2: {
-          run: { font: BODY_FONT, size: 32, bold: true, color: HEADING_COLOR },
+          run: { font: BODY_FONT, size: 32, bold: true, color: COLORS.heading },
           paragraph: { spacing: { before: 240, after: 100 } },
         },
         heading3: {
-          run: { font: BODY_FONT, size: 26, bold: true, color: HEADING_COLOR },
+          run: { font: BODY_FONT, size: 26, bold: true, color: COLORS.heading },
           paragraph: { spacing: { before: 200, after: 80 } },
         },
         heading4: {
-          run: { font: BODY_FONT, size: 24, bold: true, color: HEADING_COLOR },
+          run: { font: BODY_FONT, size: 24, bold: true, color: COLORS.heading },
           paragraph: { spacing: { before: 160, after: 60 } },
         },
         heading5: {
-          run: { font: BODY_FONT, size: 22, bold: true, color: HEADING_COLOR },
+          run: { font: BODY_FONT, size: 22, bold: true, color: COLORS.heading },
           paragraph: { spacing: { before: 140, after: 60 } },
         },
         heading6: {
-          run: { font: BODY_FONT, size: 22, bold: true, color: HEADING_COLOR },
+          run: { font: BODY_FONT, size: 22, bold: true, color: COLORS.heading },
           paragraph: { spacing: { before: 120, after: 60 } },
         },
       },
@@ -432,7 +442,8 @@ function buildDocument(children) {
   })
 }
 
-export async function markdownToDocxBlob(markdown) {
+export async function markdownToDocxBlob(markdown, theme) {
+  COLORS = makeDocColors(theme)
   const tokens = marked.lexer(markdown || '')
   const children = blockChildren(tokens)
   const doc = buildDocument(children)

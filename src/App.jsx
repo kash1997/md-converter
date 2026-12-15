@@ -3,10 +3,12 @@ import Editor from './components/Editor.jsx'
 import Preview from './components/Preview.jsx'
 import DownloadModal from './components/DownloadModal.jsx'
 import { sampleMarkdown } from './data/sample.js'
+import { defaultTheme, getThemeById } from './data/themes.js'
 import { renderMarkdown, isEmptyMarkdown } from './utils/markdown.js'
 import { markdownToDocxBlob } from './utils/docx.js'
 import { exportPdf } from './utils/pdf.js'
 import { baseNameFromFile, sanitizeFilename, triggerDownload } from './utils/files.js'
+import { themeToCssVars } from './utils/theme.js'
 
 export default function App() {
   const [markdown, setMarkdown] = useState(sampleMarkdown)
@@ -17,6 +19,13 @@ export default function App() {
   const [exporting, setExporting] = useState(false)
   const [notice, setNotice] = useState('')
   const [fileName, setFileName] = useState('document')
+  const [themeId, setThemeId] = useState(() => {
+    try {
+      return localStorage.getItem('mdc-theme') || defaultTheme.id
+    } catch {
+      return defaultTheme.id
+    }
+  })
   const exportSheetRef = useRef(null)
   const fileInputRef = useRef(null)
 
@@ -25,6 +34,16 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [markdown])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('mdc-theme', themeId)
+    } catch {
+      // ignore storage failures
+    }
+  }, [themeId])
+
+  const activeTheme = useMemo(() => getThemeById(themeId), [themeId])
+  const docThemeStyle = useMemo(() => themeToCssVars(activeTheme), [activeTheme])
   const html = useMemo(() => renderMarkdown(debounced), [debounced])
   const format = tab === 'word' ? 'docx' : 'pdf'
 
@@ -88,7 +107,7 @@ export default function App() {
     setExporting(true)
     try {
       if (tab === 'word') {
-        const blob = await markdownToDocxBlob(debounced)
+        const blob = await markdownToDocxBlob(debounced, activeTheme)
         triggerDownload(blob, `${name}.docx`)
       } else {
         await exportPdf(exportSheetRef.current, `${name}.pdf`)
@@ -159,11 +178,20 @@ export default function App() {
 
       <main className={`workspace ${panel === 'editor' ? 'show-editor' : 'show-preview'}`}>
         <Editor value={markdown} onChange={handleChange} />
-        <Preview html={html} markdown={debounced} tab={tab} onTabChange={setTab} />
+        <Preview
+          html={html}
+          markdown={debounced}
+          tab={tab}
+          onTabChange={setTab}
+          theme={activeTheme}
+          themeId={themeId}
+          onThemeChange={setThemeId}
+          docThemeStyle={docThemeStyle}
+        />
       </main>
 
       {/* Always mounted at printable width so PDF export is independent of the scaled preview. */}
-      <div className="pdf-export-sheet" aria-hidden="true" inert ref={exportSheetRef}>
+      <div className="pdf-export-sheet" aria-hidden="true" inert ref={exportSheetRef} style={docThemeStyle}>
         <div className="markdown-body export-body" dangerouslySetInnerHTML={{ __html: html }} />
       </div>
 
